@@ -1,5 +1,10 @@
 # Changelog
 
+## Next version (not released yet)
+
+### Fixed
+- WoW Forever: the addon now also ships a `DungeonManager_Camelot.toc`. Some Forever clients only list addons that have one, so the addon could be missing from the in-game addon list.
+
 ## 1.5.3
 
 - In-game addon list: the addon now has a category, so it is grouped with similar addons (translated into the six interface languages).
