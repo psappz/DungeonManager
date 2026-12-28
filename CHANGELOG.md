@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- "Open in AtlasLoot" for Krol'Dok Stronghold, Alcaz Prison and Blackmaw Hold: AtlasLoot Classic Forever 1.7.4 uses other names for them, so the wrong dungeon was shown and the next click caused a Lua error in AtlasLoot.
+
 ## 1.5.4
 
 ### Fixed

@@ -90,14 +90,15 @@ I.UPGRADE_ICON = "|TInterface\\AddOns\\Pawn\\Textures\\UpgradeArrow:14:14|t"
 ---------------------------------------------------------------------------
 -- AtlasLoot (any fork of AtlasLootClassic: AtlasLoot Classic Forever, ...)
 ---------------------------------------------------------------------------
+-- A list holds the names used by different versions; the first one AtlasLoot knows is taken.
 local ATLAS = {
     rfc = "Ragefire", hot = "TheHallOfThanes", rol = "TheRuinsOfLordaeron", wc = "WailingCaverns",
     dm = "TheDeadmines", sfk = "ShadowfangKeep", bfd = "BlackfathomDeeps", sto = "TheStockade",
     es = "ExcavationSiteWetlands", dal = "TheCityOfDalaran", gno = "Gnomeregan", rfk = "RazorfenKraul",
     smg = "ScarletMonasteryGraveyard", sml = "ScarletMonasteryLibrary", sma = "ScarletMonasteryArmory",
-    smc = "ScarletMonasteryCathedral", dc = "TheDrownedCity", rfd = "RazorfenDowns", kro = "KroldokStronghold",
-    uld = "Uldaman", zf = "Zul'Farrak", mar = "Maraudon", alc = "AlcazPrison", st = "TheTempleOfAtal'Hakkar",
-    brd = "BlackrockDepths", dme = "DireMaulEast", bmh = "BlackmawHold", lbrs = "LowerBlackrockSpire",
+    smc = "ScarletMonasteryCathedral", dc = "TheDrownedCity", rfd = "RazorfenDowns", kro = { "KroldokStronghold", "TheKrolDokStronghold" },
+    uld = "Uldaman", zf = "Zul'Farrak", mar = "Maraudon", alc = { "AlcazPrison", "TheAlcazPrison" }, st = "TheTempleOfAtal'Hakkar",
+    brd = "BlackrockDepths", dme = "DireMaulEast", bmh = { "BlackmawHold", "TheBlackmawHold" }, lbrs = "LowerBlackrockSpire",
     dmn = "DireMaulNorth", dmw = "DireMaulWest", sch = "Scholomance", sha = "ShapersTerrace",
     str = "Stratholme", ubrs = "UpperBlackrockSpire",
 }
@@ -107,9 +108,35 @@ function I:HasAtlasLoot(key)
     return type(AtlasLoot) == "table" and type(AtlasLoot.GUI) == "table" and (not key or ATLAS[key] ~= nil)
 end
 
+-- Loaded content of an AtlasLoot module, nil while the module is not loaded
+local function atlasData(module)
+    local DB = AtlasLoot.ItemDB
+    if type(DB) ~= "table" or type(DB.Get) ~= "function" then return nil end
+    local ok, data = pcall(DB.Get, DB, module)
+    return ok and type(data) == "table" and data or nil
+end
+
+local function atlasName(data, key)
+    local names = ATLAS[key]
+    if type(names) ~= "table" then names = { names } end
+    for _, name in ipairs(names) do
+        if type(data[name]) == "table" then return name end
+    end
+end
+
+-- AtlasLoot draws its last selection in OnShow and errors if that dungeon does not exist.
+local function repairAtlasSelection(key)
+    local sel = AtlasLoot.db and AtlasLoot.db.GUI and AtlasLoot.db.GUI.selected
+    if type(sel) ~= "table" or sel[1] ~= ATLAS_MODULE then return end
+    local data = atlasData(ATLAS_MODULE)
+    if not data or (sel[2] and type(data[sel[2]]) == "table") then return end
+    sel[2], sel[3] = atlasName(data, key) or atlasName(data, "rfc"), 1
+end
+
 function I:OpenAtlasLoot(key)
     if not self:HasAtlasLoot(key) then return false end
     local GUI = AtlasLoot.GUI
+    repairAtlasSelection(key)
     if not GUI.frame and SlashCmdList and SlashCmdList.ATLASLOOT then pcall(SlashCmdList.ATLASLOOT, "") end
     local f = GUI.frame
     if not f then return false end
@@ -119,13 +146,19 @@ function I:OpenAtlasLoot(key)
     local tries = 0
     local function select()
         tries = tries + 1
+        local name
         local ok = pcall(function()
             f.moduleSelect:SetSelected(ATLAS_MODULE)
-            f.subCatSelect:SetSelected(ATLAS[key])
+            local data = atlasData(ATLAS_MODULE)
+            name = data and atlasName(data, key)
+            -- Never select a name AtlasLoot does not know: it would keep it and error on the next open.
+            if not name then return end
+            f.subCatSelect:SetSelected(name)
             if f.boss then f.boss:SetSelected(1) end
         end)
+        if ok and not name and atlasData(ATLAS_MODULE) then return end
         local db = AtlasLoot.db and AtlasLoot.db.GUI
-        if (not ok or not db or db.selected[2] ~= ATLAS[key]) and tries < 10 then C_Timer.After(0.2, select) end
+        if (not ok or not name or not db or db.selected[2] ~= name) and tries < 10 then C_Timer.After(0.2, select) end
     end
     C_Timer.After(0.05, select)
     return true
